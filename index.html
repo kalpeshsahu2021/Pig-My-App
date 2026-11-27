@@ -606,6 +606,7 @@
     (function () {
       const STORAGE_KEY = 'pigmy_deposit_v4_state';
       const SHEETS_URL_KEY = 'pigmy_deposit_sheets_url';
+      const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbwlU3T2DcSjtaqIFW7J20XPhZvHNjk_JA2wAgqup8KuGyOphIqyy6EsuJHUJSd2T18B6g/exec';
       const DENOMS = [500, 200, 100, 50, 20, 10, 5];
 
       const PINS_KEY = 'pigmy_deposit_custom_pins';
@@ -726,7 +727,6 @@ function doPost(e) {
       }
 
       let state = loadState();
-      setTimeout(() => pullFromSheets(true), 200);
       let sheetsUrl = loadSheetsUrl();
       let currentUser = null; // { role: 'agent'|'owner'|'customer', name: string, customerId?: string }
       let agentFilter = 'all';
@@ -751,7 +751,6 @@ function doPost(e) {
         } catch (e) {}
       }
 
-      const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbwlU3T2DcSjtaqIFW7J20XPhZvHNjk_JA2wAgqup8KuGyOphIqyy6EsuJHUJSd2T18B6g/exec';
       function loadSheetsUrl() {
         try {
           return localStorage.getItem(SHEETS_URL_KEY) || DEFAULT_SHEETS_URL;
@@ -1549,6 +1548,7 @@ function doPost(e) {
         showToast('Demo data reset');
         renderApp();
       });
+      setTimeout(() => pullFromSheets(true), 200);
     })();
   </script>
 </body>
