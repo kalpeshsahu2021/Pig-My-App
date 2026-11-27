@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pigmy Daily Deposit — Agent, Customer & Owner App (v4)</title>
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .tap-target {
+      min-height: 44px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium text-white bg-slate-900 transition-all">
+    <span id="toast-msg"></span>
+  </div>
+
+  <!-- LOGIN VIEW -->
+  <div id="login-view" class="flex-1 flex items-center justify-center p-4 bg-gradient-to-br from-teal-900 via-teal-800 to-emerald-900">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl p-6 sm:p-8">
+      <div class="flex items-center gap-3 mb-5">
+        <div class="w-12 h-12 rounded-xl bg-teal-600 text-white flex items-center justify-center font-bold text-xl shadow-sm">
+          ₹
+        </div>
+        <div>
+          <h1 class="text-xl font-bold text-slate-900">Pigmy Daily Deposit</h1>
+          <p class="text-xs text-slate-500">3 Agents · Customer Passbook · Cash Note Tally</p>
+        </div>
+      </div>
+
+      <form id="login-form" class="space-y-3.5">
+        <div>
+          <label for="login-id" class="block text-sm font-medium text-slate-700 mb-1">User ID or Account No</label>
+          <input id="login-id" type="text" required placeholder="Enter your ID or Account No"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm" />
+        </div>
+        <div>
+          <label for="login-pin" class="block text-sm font-medium text-slate-700 mb-1">PIN</label>
+          <input id="login-pin" type="password" required maxlength="6" placeholder="Enter PIN"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500 text-sm" />
+        </div>
+        <p id="login-error" class="hidden text-xs text-rose-600 font-medium"></p>
+        <button type="submit"
+          class="w-full tap-target bg-teal-600 hover:bg-teal-700 text-white font-semibold rounded-xl py-2.5 text-sm transition cursor-pointer">
+          Login
+        </button>
+      </form>
+
+
+    </div>
+  </div>
+
+  <!-- MAIN APP SHELL -->
+  <div id="app-view" class="hidden flex-1 flex flex-col">
+    <!-- Top Bar -->
+    <header class="bg-teal-800 text-white sticky top-0 z-30 shadow-sm">
+      <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-lg bg-teal-600 flex items-center justify-center font-bold text-lg shrink-0">₹</div>
+          <div class="min-w-0">
+            <h2 class="font-bold text-sm sm:text-base truncate">Pigmy Daily Deposit</h2>
+            <p id="header-role-badge" class="text-xs text-teal-200 truncate"></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 flex-wrap justify-end">
+          <button id="open-sheets-sync-btn" type="button"
+            class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-semibold transition cursor-pointer">
+            Sheets Sync
+          </button>
+          <button id="open-add-customer-btn" type="button"
+            class="px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold transition cursor-pointer">
+            + Customer
+          </button>
+          <button id="logout-btn" type="button"
+            class="px-2.5 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-600 text-white text-xs font-medium transition cursor-pointer">
+            Logout
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Sync Status Banner (if connected) -->
+    <div id="sync-status-bar" class="hidden bg-emerald-50 border-b border-emerald-200 px-4 py-1.5 text-xs text-emerald-800">
+      <div class="max-w-5xl mx-auto flex items-center justify-between gap-2">
+        <span id="sync-status-text">Google Sheets Sync Connected</span>
+        <button id="quick-sync-now-btn" type="button" class="font-semibold underline cursor-pointer">Sync Now</button>
+      </div>
+    </div>
+
+    <!-- AGENT DASHBOARD -->
+    <main id="agent-panel" class="hidden flex-1 max-w-3xl w-full mx-auto px-4 py-5 space-y-4">
+      <!-- Agent Summary Strip -->
+      <div class="grid grid-cols-2 gap-3">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500 font-medium">My Collection Today</p>
+          <p id="agent-today-total" class="text-2xl font-bold text-teal-700 mt-1">₹0</p>
+          <p id="agent-today-date" class="text-[11px] text-slate-400 mt-0.5"></p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500 font-medium">Customers Collected</p>
+          <p id="agent-visited-count" class="text-2xl font-bold text-slate-900 mt-1">0 / 0</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Daily route progress</p>
+        </div>
+      </div>
+
+      <!-- Agent Daily Note / Cash Tally Card -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between mb-2.5">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">Today's Note / Cash Tally</h3>
+          <span id="agent-note-tally-total" class="text-xs font-bold text-teal-700">₹0</span>
+        </div>
+        <div id="agent-note-tally-grid" class="grid grid-cols-4 sm:grid-cols-7 gap-2 text-center"></div>
+      </div>
+
+      <!-- Search & Filter -->
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <input id="agent-search" type="text" placeholder="Search customer name, account no, or mobile..."
+          class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        <div class="flex gap-1.5 bg-slate-200/70 p-1 rounded-xl shrink-0">
+          <button data-filter="all" class="agent-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm cursor-pointer">All</button>
+          <button data-filter="pending" class="agent-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 cursor-pointer">Pending</button>
+          <button data-filter="done" class="agent-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 cursor-pointer">Done</button>
+        </div>
+      </div>
+
+      <!-- Customer Collection List -->
+      <div id="agent-customer-list" class="space-y-2.5 pb-8"></div>
+    </main>
+
+    <!-- CUSTOMER PASSBOOK DASHBOARD -->
+    <main id="customer-panel" class="hidden flex-1 max-w-3xl w-full mx-auto px-4 py-5 space-y-4">
+      <div class="bg-gradient-to-r from-teal-700 to-emerald-700 text-white rounded-2xl p-5 shadow-md">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <p id="cust-passbook-acct" class="text-xs font-semibold text-teal-100 uppercase tracking-wider"></p>
+            <h2 id="cust-passbook-name" class="text-xl font-bold mt-0.5"></h2>
+            <p id="cust-passbook-meta" class="text-xs text-teal-100 mt-1"></p>
+          </div>
+          <div class="text-right">
+            <p class="text-xs text-teal-100">Total Deposited</p>
+            <p id="cust-passbook-balance" class="text-2xl font-bold mt-0.5">₹0</p>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 mt-4 pt-3 border-t border-teal-600/60 text-xs">
+          <div>
+            <span class="text-teal-200">6-Month Date:</span>
+            <span id="cust-passbook-6m" class="font-semibold ml-1"></span>
+          </div>
+          <div>
+            <span class="text-teal-200">1-Year Date:</span>
+            <span id="cust-passbook-1y" class="font-semibold ml-1"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+          <h3 class="text-sm font-bold text-slate-800">My Deposit History</h3>
+          <span id="cust-passbook-count" class="text-xs text-slate-500"></span>
+        </div>
+        <div id="cust-passbook-history" class="divide-y divide-slate-100"></div>
+      </div>
+    </main>
+
+    <!-- OWNER DASHBOARD -->
+    <main id="owner-panel" class="hidden flex-1 max-w-5xl w-full mx-auto px-4 py-5 space-y-5">
+      <!-- Owner KPIs -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500 font-medium">Total Deposit Pool</p>
+          <p id="owner-total-pool" class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">₹0</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">All customers combined</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500 font-medium">Today's Total (All 3 Agents)</p>
+          <p id="owner-today-total" class="text-xl sm:text-2xl font-bold text-teal-700 mt-1">₹0</p>
+          <p id="owner-today-date" class="text-[11px] text-slate-400 mt-0.5"></p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500 font-medium">Paid Today</p>
+          <p id="owner-paid-count" class="text-xl sm:text-2xl font-bold text-emerald-600 mt-1">0 / 0</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Active route accounts</p>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500 font-medium">Maturity Alerts (6M / 1Y)</p>
+          <p id="owner-maturity-count" class="text-xl sm:text-2xl font-bold text-amber-600 mt-1">0</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Due within 30 days or done</p>
+        </div>
+      </div>
+
+      <!-- Unified 3-Agent Today's Collection + Combined Note Tally -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-3">Today's Agent-Wise Collection</h3>
+          <div id="owner-agent-breakdown" class="grid grid-cols-3 gap-2.5"></div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-600">Today's Combined Note Tally</h3>
+            <span id="owner-note-tally-total" class="text-xs font-bold text-teal-700">₹0</span>
+          </div>
+          <div id="owner-note-tally-grid" class="grid grid-cols-4 sm:grid-cols-7 gap-2 text-center"></div>
+        </div>
+      </div>
+
+      <!-- Owner Action Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-white p-3 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="flex flex-wrap gap-2">
+          <button id="open-bulk-import-btn" type="button"
+            class="px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-semibold cursor-pointer">
+            + Bulk Add 50 Customers (CSV)
+          </button>
+          <button id="export-csv-btn" type="button"
+            class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer">
+            1-Click Download Full Report (CSV)
+          </button>
+          <button id="open-host-guide-btn" type="button"
+            class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold cursor-pointer">
+            Install on Phone (Free)
+          </button>
+          <button id="open-pin-settings-btn" type="button"
+            class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold cursor-pointer">
+            Change PINs
+          </button>
+        </div>
+        <button id="open-reset-modal-btn" type="button"
+          class="px-3 py-1.5 rounded-xl text-xs font-medium text-rose-600 hover:bg-rose-50 cursor-pointer">
+          Reset Demo Data
+        </button>
+      </div>
+
+      <!-- Owner Tabs -->
+      <div class="flex items-center justify-between gap-3 border-b border-slate-200 overflow-x-auto">
+        <div class="flex gap-5 shrink-0">
+          <button id="tab-ledger-btn" type="button"
+            class="pb-2.5 text-sm font-semibold border-b-2 border-teal-600 text-teal-700 cursor-pointer">
+            Customer Balances
+          </button>
+          <button id="tab-maturity-btn" type="button"
+            class="pb-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer">
+            6M & 1Y Maturity Tracker
+          </button>
+          <button id="tab-logs-btn" type="button"
+            class="pb-2.5 text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-800 cursor-pointer">
+            Unified Transaction Log
+          </button>
+        </div>
+      </div>
+
+      <!-- Search & Agent Filter -->
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <input id="owner-search" type="text" placeholder="Search by customer name, account no, or mobile..."
+          class="flex-1 sm:max-w-sm px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        <select id="owner-agent-filter" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500">
+          <option value="all">All 3 Agents (Unified)</option>
+          <option value="Ramesh Kumar">Agent 1: Ramesh Kumar</option>
+          <option value="Suresh Yadav">Agent 2: Suresh Yadav</option>
+          <option value="Anil Verma">Agent 3: Anil Verma</option>
+        </select>
+      </div>
+
+      <!-- Customer Balances Table -->
+      <div id="owner-ledger-section" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                <th class="py-3 px-4 font-semibold">Account</th>
+                <th class="py-3 px-4 font-semibold">Customer</th>
+                <th class="py-3 px-4 font-semibold">Daily Plan</th>
+                <th class="py-3 px-4 font-semibold">Today</th>
+                <th class="py-3 px-4 font-semibold text-right">Total Balance</th>
+                <th class="py-3 px-4 font-semibold text-right">History</th>
+              </tr>
+            </thead>
+            <tbody id="owner-ledger-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Maturity Tracker Table -->
+      <div id="owner-maturity-section" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                <th class="py-3 px-4 font-semibold">Account</th>
+                <th class="py-3 px-4 font-semibold">Customer</th>
+                <th class="py-3 px-4 font-semibold">Opened On</th>
+                <th class="py-3 px-4 font-semibold">6-Month Date</th>
+                <th class="py-3 px-4 font-semibold">1-Year Date</th>
+                <th class="py-3 px-4 font-semibold">Status</th>
+              </tr>
+            </thead>
+            <tbody id="owner-maturity-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Daily Transaction Log -->
+      <div id="owner-logs-section" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+                <th class="py-3 px-4 font-semibold">Date & Time</th>
+                <th class="py-3 px-4 font-semibold">Customer</th>
+                <th class="py-3 px-4 font-semibold">Agent</th>
+                <th class="py-3 px-4 font-semibold">Notes Received</th>
+                <th class="py-3 px-4 font-semibold text-right">Amount</th>
+              </tr>
+            </thead>
+            <tbody id="owner-logs-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- COLLECT DEPOSIT MODAL (With ₹500, ₹200, ₹100, ₹50, ₹20, ₹10, ₹5 Note Counter) -->
+  <div id="collect-modal" class="fixed inset-0 z-40 hidden bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+      <div class="flex items-start justify-between mb-3">
+        <div>
+          <p id="collect-acct" class="text-xs font-semibold text-teal-700"></p>
+          <h3 id="collect-name" class="text-lg font-bold text-slate-900"></h3>
+          <p id="collect-balance" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button id="close-collect-modal" type="button" class="text-slate-400 hover:text-slate-700 text-xl leading-none px-2 py-1 cursor-pointer">&times;</button>
+      </div>
+
+      <form id="collect-form" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1.5">Quick Amount</label>
+          <div class="grid grid-cols-4 gap-2">
+            <button type="button" data-amt="100" class="quick-amt-btn py-1.5 rounded-xl border border-slate-200 hover:border-teal-500 hover:bg-teal-50 text-xs font-semibold cursor-pointer">₹100</button>
+            <button type="button" data-amt="200" class="quick-amt-btn py-1.5 rounded-xl border border-slate-200 hover:border-teal-500 hover:bg-teal-50 text-xs font-semibold cursor-pointer">₹200</button>
+            <button type="button" data-amt="500" class="quick-amt-btn py-1.5 rounded-xl border border-slate-200 hover:border-teal-500 hover:bg-teal-50 text-xs font-semibold cursor-pointer">₹500</button>
+            <button type="button" data-amt="1000" class="quick-amt-btn py-1.5 rounded-xl border border-slate-200 hover:border-teal-500 hover:bg-teal-50 text-xs font-semibold cursor-pointer">₹1,000</button>
+          </div>
+        </div>
+
+        <!-- Note / Denomination Counter -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-700">Notes Received (Optional — Auto-Totals)</span>
+            <button id="clear-notes-btn" type="button" class="text-[11px] font-semibold text-teal-700 hover:underline cursor-pointer">Clear Notes</button>
+          </div>
+          <div id="collect-notes-grid" class="grid grid-cols-4 gap-2"></div>
+        </div>
+
+        <div>
+          <label for="collect-amount-input" class="block text-sm font-medium text-slate-700 mb-1">Total Amount Collected (₹)</label>
+          <input id="collect-amount-input" type="number" min="1" step="1" required placeholder="Enter amount in ₹"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-base font-semibold focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+        <button type="submit"
+          class="w-full tap-target bg-teal-600 hover:bg-teal-700 text-white font-semibold rounded-xl py-3 text-sm transition cursor-pointer">
+          Save & Add to Balance
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- WHATSAPP RECEIPT MODAL -->
+  <div id="receipt-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <span class="w-7 h-7 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-sm font-bold">&#10003;</span>
+          <h3 class="text-base font-bold text-slate-900">Deposit Saved!</h3>
+        </div>
+        <button id="close-receipt-modal" type="button" class="text-slate-400 hover:text-slate-700 text-xl leading-none px-2 py-1 cursor-pointer">&times;</button>
+      </div>
+      <div id="receipt-preview" class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs text-slate-700 whitespace-pre-line font-mono mb-4"></div>
+      <div class="flex gap-2">
+        <a id="whatsapp-send-link" href="#" target="_blank" rel="noopener noreferrer"
+          class="flex-1 tap-target flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl py-2.5 text-xs transition cursor-pointer">
+          Send on WhatsApp
+        </a>
+        <button id="copy-receipt-btn" type="button"
+          class="px-4 tap-target rounded-xl border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold text-xs cursor-pointer">
+          Copy
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADD CUSTOMER MODAL -->
+  <div id="add-customer-modal" class="fixed inset-0 z-40 hidden bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-lg font-bold text-slate-900">Add New Customer</h3>
+        <button id="close-add-customer-modal" type="button" class="text-slate-400 hover:text-slate-700 text-xl leading-none px-2 py-1 cursor-pointer">&times;</button>
+      </div>
+      <form id="add-customer-form" class="space-y-3">
+        <div>
+          <label for="new-cust-acct" class="block text-xs font-medium text-slate-700 mb-1">Account Number</label>
+          <input id="new-cust-acct" type="text" required placeholder="e.g. PGM-111"
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+        <div>
+          <label for="new-cust-name" class="block text-xs font-medium text-slate-700 mb-1">Customer Full Name</label>
+          <input id="new-cust-name" type="text" required placeholder="e.g. Suresh Verma"
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+        <div>
+          <label for="new-cust-phone" class="block text-xs font-medium text-slate-700 mb-1">Mobile Number</label>
+          <input id="new-cust-phone" type="tel" required placeholder="e.g. 9876543210"
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="new-cust-daily" class="block text-xs font-medium text-slate-700 mb-1">Daily Deposit (₹)</label>
+            <input id="new-cust-daily" type="number" min="10" value="200" required
+              class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+          <div>
+            <label for="new-cust-open-date" class="block text-xs font-medium text-slate-700 mb-1">Account Open Date</label>
+            <input id="new-cust-open-date" type="date" required
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+          </div>
+        </div>
+        <div>
+          <label for="new-cust-opening" class="block text-xs font-medium text-slate-700 mb-1">Opening Balance (₹)</label>
+          <input id="new-cust-opening" type="number" min="0" value="0" required
+            class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+        <button type="submit"
+          class="w-full tap-target bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl py-2.5 text-sm transition cursor-pointer mt-2">
+          Add Customer
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- BULK IMPORT 50 CUSTOMERS MODAL -->
+  <div id="bulk-import-modal" class="fixed inset-0 z-40 hidden bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-bold text-slate-900">Bulk Add Customers (50+ at once)</h3>
+        <button id="close-bulk-import-modal" type="button" class="text-slate-400 hover:text-slate-700 text-xl leading-none px-2 py-1 cursor-pointer">&times;</button>
+      </div>
+      <p class="text-xs text-slate-600 mb-3">
+        Paste lines from Excel / Google Sheets (one customer per line) in this format:<br />
+        <code class="bg-slate-100 px-1.5 py-0.5 rounded text-[11px]">AccountNo, Name, Mobile, DailyAmount, OpenDate(YYYY-MM-DD), OpeningBalance</code>
+      </p>
+      <textarea id="bulk-csv-input" rows="6" placeholder="PGM-111, Amit Joshi, 9826011111, 200, 2026-06-01, 0&#10;PGM-112, Neha Tiwari, 9826022222, 500, 2026-01-15, 5000"
+        class="w-full p-3 rounded-xl border border-slate-300 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+      <div class="flex items-center justify-between gap-3 mt-3">
+        <label class="text-xs font-semibold text-teal-700 cursor-pointer hover:underline">
+          Or upload .CSV file
+          <input id="bulk-csv-file" type="file" accept=".csv,.txt" class="hidden" />
+        </label>
+        <button id="bulk-import-submit-btn" type="button"
+          class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer">
+          Import Customers
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GOOGLE SHEETS SYNC MODAL -->
+  <div id="sheets-sync-modal" class="fixed inset-0 z-40 hidden bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-bold text-slate-900">Google Sheets Live Backup</h3>
+        <button id="close-sheets-sync-modal" type="button" class="text-slate-400 hover:text-slate-700 text-xl leading-none px-2 py-1 cursor-pointer">&times;</button>
+      </div>
+      <p class="text-xs text-slate-600 mb-3">
+        Connect your Master Google Sheet for 100% free cloud backup. Every agent entry will automatically save to your Google Sheet.
+      </p>
+      <div class="space-y-3">
+        <div>
+          <label for="sheets-url-input" class="block text-xs font-medium text-slate-700 mb-1">Google Apps Script Web App URL</label>
+          <input id="sheets-url-input" type="url" placeholder="https://script.google.com/macros/s/.../exec"
+            class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500" />
+        </div>
+        <div class="flex gap-2">
+          <button id="save-sheets-url-btn" type="button"
+            class="flex-1 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer">
+            Save & Connect
+          </button>
+          <button id="pull-from-sheets-btn" type="button"
+            class="px-3.5 py-2 rounded-xl border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold cursor-pointer">
+            Pull Sheet Data
+          </button>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-800">2-Minute Free Setup Code (Apps Script)</span>
+            <button id="copy-apps-script-btn" type="button"
+              class="px-2.5 py-1 rounded-lg bg-slate-800 text-white text-[11px] font-medium cursor-pointer">
+              Copy Script
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-600 leading-relaxed">
+            1. Open your Google Sheet &rarr; <b>Extensions</b> &rarr; <b>Apps Script</b>.<br />
+            2. Paste the copied script, click <b>Deploy &rarr; New deployment &rarr; Web app</b> (Access: <i>Anyone</i>).<br />
+            3. Copy the Web App URL and paste it above.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INSTALL / FREE HOSTING GUIDE MODAL -->
+  <div id="host-guide-modal" class="fixed inset-0 z-40 hidden bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-bold text-slate-900">Go Live & Install on Phone (₹0)</h3>
+        <button id="close-host-guide-modal" type="button" class="text-slate-400 hover:text-slate-700 text-xl leading-none px-2 py-1 cursor-pointer">&times;</button>
+      </div>
+      <div class="space-y-3 text-xs text-slate-700 leading-relaxed">
+        <div class="bg-teal-50 border border-teal-200 rounded-xl p-3">
+          <p class="font-bold text-teal-900 mb-1">Step 1: Get a Free Live Link (10 Seconds)</p>
+          <p>Download this HTML file from the preview, then open <b>app.netlify.com/drop</b> on your computer/phone and drag-and-drop the file. You get a free permanent <b>https://</b> link!</p>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <p class="font-bold text-slate-900 mb-1">Step 2: Share with Your 3 Agents & Customers</p>
+          <p>Send that link on WhatsApp. All 3 agents log in with their own ID, and every customer can log in with their Account No (e.g. PGM-101) to view their passbook!</p>
+        </div>
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3">
+          <p class="font-bold text-amber-900 mb-1">Step 3: Add to Phone Home Screen</p>
+          <p>Open the link in <b>Chrome (Android)</b> &rarr; tap the <b>3 dots (&#8942;)</b> &rarr; <b>Add to Home screen</b>. It installs with an icon like a real mobile app!</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CUSTOMER HISTORY MODAL -->
+  <div id="history-modal" class="fixed inset-0 z-40 hidden bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 shadow-2xl max-h-[85vh] flex flex-col">
+      <div class="flex items-start justify-between mb-4">
+        <div>
+          <p id="history-acct" class="text-xs font-semibold text-teal-700"></p>
+          <h3 id="history-name" class="text-lg font-bold text-slate-900"></h3>
+          <p id="history-total" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button id="close-history-modal" type="button" class="text-slate-400 hover:text-slate-700 text-xl leading-none px-2 py-1 cursor-pointer">&times;</button>
+      </div>
+      <div id="history-list" class="flex-1 overflow-y-auto divide-y divide-slate-100 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- CHANGE PINS MODAL -->
+  <div id="pin-settings-modal" class="fixed inset-0 z-40 hidden bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-bold text-slate-900">Change Login PINs</h3>
+        <button id="close-pin-settings-modal" type="button" class="text-slate-400 hover:text-slate-700 text-xl leading-none px-2 py-1 cursor-pointer">&times;</button>
+      </div>
+      <form id="pin-settings-form" class="space-y-3 text-xs">
+        <div>
+          <label for="pin-owner" class="block font-medium text-slate-700 mb-1">Owner PIN (owner)</label>
+          <input id="pin-owner" type="password" required maxlength="6" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label for="pin-agent1" class="block font-medium text-slate-700 mb-1">Agent 1</label>
+            <input id="pin-agent1" type="password" required maxlength="6" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+          </div>
+          <div>
+            <label for="pin-agent2" class="block font-medium text-slate-700 mb-1">Agent 2</label>
+            <input id="pin-agent2" type="password" required maxlength="6" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+          </div>
+          <div>
+            <label for="pin-agent3" class="block font-medium text-slate-700 mb-1">Agent 3</label>
+            <input id="pin-agent3" type="password" required maxlength="6" class="w-full px-3 py-2 rounded-xl border border-slate-300" />
+          </div>
+        </div>
+        <button type="submit" class="w-full tap-target bg-teal-600 hover:bg-teal-700 text-white font-semibold rounded-xl py-2.5 text-xs cursor-pointer">
+          Save New PINs
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- RESET CONFIRM MODAL -->
+  <div id="reset-modal" class="fixed inset-0 z-40 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-6 shadow-2xl">
+      <h3 class="text-base font-bold text-slate-900">Reset Demo Data?</h3>
+      <p class="text-xs text-slate-600 mt-1.5">This will restore the original 10 sample customers and clear any new entries you added during testing.</p>
+      <div class="flex justify-end gap-2 mt-5">
+        <button id="cancel-reset-btn" type="button" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 cursor-pointer">Cancel</button>
+        <button id="confirm-reset-btn" type="button" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-xs font-semibold text-white cursor-pointer">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'pigmy_deposit_v4_state';
+      const SHEETS_URL_KEY = 'pigmy_deposit_sheets_url';
+      const DENOMS = [500, 200, 100, 50, 20, 10, 5];
+
+      const PINS_KEY = 'pigmy_deposit_custom_pins';
+      function loadPins() {
+        try {
+          const raw = localStorage.getItem(PINS_KEY);
+          if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return { owner: '0000', agent1: '1234', agent2: '2345', agent3: '3456' };
+      }
+      let customPins = loadPins();
+      const AGENTS = {
+        agent1: { id: 'agent1', name: 'Ramesh Kumar' },
+        agent2: { id: 'agent2', name: 'Suresh Yadav' },
+        agent3: { id: 'agent3', name: 'Anil Verma' }
+      };
+
+      const APPS_SCRIPT_TEMPLATE = `function doGet() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var custSheet = ss.getSheetByName('Customers');
+  var txnSheet = ss.getSheetByName('Daily_Transactions');
+  var custRows = custSheet.getDataRange().getValues().slice(1);
+  var txnRows = txnSheet.getDataRange().getValues().slice(1);
+  var customers = custRows.filter(function(r){ return r[0]; }).map(function(r){
+    return { id: String(r[0]), acct: String(r[0]), name: String(r[1]), phone: String(r[2]), dailyAmount: Number(r[3]) || 100, openDate: Utilities.formatDate(new Date(r[4]), Session.getScriptTimeZone(), 'yyyy-MM-dd'), balance: Number(r[5]) || 0 };
+  });
+  var transactions = txnRows.filter(function(r){ return r[2]; }).map(function(r, idx){
+    return { id: 'gs_' + idx, date: Utilities.formatDate(new Date(r[1]), Session.getScriptTimeZone(), 'yyyy-MM-dd'), acct: String(r[2]), customerName: String(r[3]), amount: Number(r[4]) || 0, agent: String(r[5]), time: '' };
+  }).reverse();
+  return ContentService.createTextOutput(JSON.stringify({ customers: customers, transactions: transactions })).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var data = JSON.parse(e.postData.contents);
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (data.type === 'transaction') {
+    var txnSheet = ss.getSheetByName('Daily_Transactions');
+    txnSheet.appendRow([new Date(), data.date, data.acct, data.customerName, data.amount, data.agent]);
+  } else if (data.type === 'customer') {
+    var custSheet = ss.getSheetByName('Customers');
+    var row = custSheet.getLastRow() + 1;
+    custSheet.appendRow([data.acct, data.name, data.phone, data.dailyAmount, data.openDate, '=SUMIF(Daily_Transactions!C:C, A' + row + ', Daily_Transactions!E:E)', '=EDATE(E' + row + ', 6)', '=EDATE(E' + row + ', 12)', '=IF(TODAY()>=H' + row + ', "1Y Complete", IF(H' + row + '-TODAY()<=30, "1Y Due Soon", IF(TODAY()>=G' + row + ', "6M Complete", IF(G' + row + '-TODAY()<=30, "6M Due Soon", "Active"))))']);
+  }
+  return ContentService.createTextOutput(JSON.stringify({ status: 'ok' })).setMimeType(ContentService.MimeType.JSON);
+}`;
+
+      function getTodayKey() {
+        const now = new Date();
+        return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      }
+
+      function formatINR(num) {
+        return '₹' + Number(num || 0).toLocaleString('en-IN');
+      }
+
+      function addMonthsStr(dateStr, months) {
+        if (!dateStr) return '—';
+        const d = new Date(dateStr + 'T00:00:00');
+        if (isNaN(d.getTime())) return '—';
+        d.setMonth(d.getMonth() + months);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+
+      function getMaturityInfo(openDate) {
+        const sixM = addMonthsStr(openDate, 6);
+        const oneY = addMonthsStr(openDate, 12);
+        const today = new Date(getTodayKey() + 'T00:00:00');
+        const d6 = new Date(sixM + 'T00:00:00');
+        const d12 = new Date(oneY + 'T00:00:00');
+
+        let badge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600">Active</span>`;
+        let isAlert = false;
+
+        if (!isNaN(d12.getTime()) && today >= d12) {
+          badge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">1Y Complete</span>`;
+          isAlert = true;
+        } else if (!isNaN(d12.getTime()) && (d12 - today) / 86400000 <= 30) {
+          const days = Math.ceil((d12 - today) / 86400000);
+          badge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">1Y in ${days}d</span>`;
+          isAlert = true;
+        } else if (!isNaN(d6.getTime()) && today >= d6) {
+          badge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-teal-100 text-teal-800">6M Complete</span>`;
+          isAlert = true;
+        } else if (!isNaN(d6.getTime()) && (d6 - today) / 86400000 <= 30) {
+          const days = Math.ceil((d6 - today) / 86400000);
+          badge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">6M in ${days}d</span>`;
+          isAlert = true;
+        }
+        return { sixM, oneY, badge, isAlert };
+      }
+
+      function getInitialData() {
+        const today = getTodayKey();
+        const yDate = new Date(Date.now() - 86400000);
+        const yKey = `${yDate.getFullYear()}-${String(yDate.getMonth() + 1).padStart(2, '0')}-${String(yDate.getDate()).padStart(2, '0')}`;
+
+        return {
+          customers: [
+            { id: 'c1', acct: 'PGM-101', name: 'Rajesh Sharma', phone: '9826100101', dailyAmount: 200, openDate: '2026-06-01', balance: 4500 },
+            { id: 'c2', acct: 'PGM-102', name: 'Sunita Patel', phone: '9826100102', dailyAmount: 100, openDate: '2026-05-15', balance: 3200 },
+            { id: 'c3', acct: 'PGM-103', name: 'Mohan Kirana Store', phone: '9826100103', dailyAmount: 500, openDate: '2025-12-10', balance: 8500 },
+            { id: 'c4', acct: 'PGM-104', name: 'Anita Gupta', phone: '9826100104', dailyAmount: 150, openDate: '2026-08-01', balance: 2100 },
+            { id: 'c5', acct: 'PGM-105', name: 'Vikram Singh', phone: '9826100105', dailyAmount: 300, openDate: '2025-11-20', balance: 6000 },
+            { id: 'c6', acct: 'PGM-106', name: 'Meena Tailor', phone: '9826100106', dailyAmount: 100, openDate: '2026-06-10', balance: 1800 },
+            { id: 'c7', acct: 'PGM-107', name: 'Deepak Tea Stall', phone: '9826100107', dailyAmount: 300, openDate: '2026-01-05', balance: 5400 },
+            { id: 'c8', acct: 'PGM-108', name: 'Kavita Verma', phone: '9826100108', dailyAmount: 150, openDate: '2026-09-12', balance: 2700 },
+            { id: 'c9', acct: 'PGM-109', name: 'Harish Medical', phone: '9826100109', dailyAmount: 500, openDate: '2025-12-01', balance: 9200 },
+            { id: 'c10', acct: 'PGM-110', name: 'Pooja Sahu', phone: '9826100110', dailyAmount: 200, openDate: '2026-07-15', balance: 3600 }
+          ],
+          transactions: [
+            { id: 't1', customerId: 'c1', customerName: 'Rajesh Sharma', acct: 'PGM-101', amount: 200, date: yKey, time: '10:15 AM', agent: 'Ramesh Kumar', notes: { 200: 1 } },
+            { id: 't2', customerId: 'c3', customerName: 'Mohan Kirana Store', acct: 'PGM-103', amount: 500, date: yKey, time: '10:40 AM', agent: 'Suresh Yadav', notes: { 500: 1 } },
+            { id: 't3', customerId: 'c7', customerName: 'Deepak Tea Stall', acct: 'PGM-107', amount: 300, date: yKey, time: '11:05 AM', agent: 'Anil Verma', notes: { 200: 1, 100: 1 } },
+            { id: 't4', customerId: 'c2', customerName: 'Sunita Patel', acct: 'PGM-102', amount: 100, date: today, time: '09:30 AM', agent: 'Ramesh Kumar', notes: { 100: 1 } },
+            { id: 't5', customerId: 'c5', customerName: 'Vikram Singh', acct: 'PGM-105', amount: 300, date: today, time: '10:05 AM', agent: 'Suresh Yadav', notes: { 200: 1, 50: 2 } }
+          ]
+        };
+      }
+
+      let state = loadState();
+      setTimeout(() => pullFromSheets(true), 200);
+      let sheetsUrl = loadSheetsUrl();
+      let currentUser = null; // { role: 'agent'|'owner'|'customer', name: string, customerId?: string }
+      let agentFilter = 'all';
+      let activeCollectCustomerId = null;
+      let currentNotes = {};
+      let lastReceiptText = '';
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.customers) && Array.isArray(parsed.transactions)) return parsed;
+          }
+        } catch (e) {}
+        return getInitialData();
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+      }
+
+      const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbwlU3T2DcSjtaqIFW7J20XPhZvHNjk_JA2wAgqup8KuGyOphIqyy6EsuJHUJSd2T18B6g/exec';
+      function loadSheetsUrl() {
+        try {
+          return localStorage.getItem(SHEETS_URL_KEY) || DEFAULT_SHEETS_URL;
+        } catch (e) {
+          return DEFAULT_SHEETS_URL;
+        }
+      }
+
+      function saveSheetsUrl(url) {
+        sheetsUrl = url;
+        try {
+          localStorage.setItem(SHEETS_URL_KEY, url);
+        } catch (e) {}
+        updateSyncBanner();
+      }
+
+      function updateSyncBanner() {
+        const bar = document.getElementById('sync-status-bar');
+        if (sheetsUrl && currentUser && currentUser.role !== 'customer') {
+          bar.classList.remove('hidden');
+        } else {
+          bar.classList.add('hidden');
+        }
+      }
+
+      async function pushToSheets(payload) {
+        if (!sheetsUrl) return;
+        try {
+          await fetch(sheetsUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+        } catch (e) {
+          showToast('Saved locally (Sheets sync offline)');
+        }
+      }
+
+      async function pullFromSheets(silent) {
+        if (!sheetsUrl) {
+          if (!silent) showToast('Please paste your Google Apps Script URL first');
+          return;
+        }
+        try {
+          if (!silent) showToast('Syncing with Google Sheets...');
+          const res = await fetch(sheetsUrl);
+          const data = await res.json();
+          if (Array.isArray(data.customers) && data.customers.length > 0) {
+            state.customers = data.customers.map(c => ({
+              id: c.acct || c.id,
+              acct: c.acct,
+              name: c.name,
+              phone: c.phone,
+              dailyAmount: Number(c.dailyAmount) || 100,
+              openDate: c.openDate || getTodayKey(),
+              balance: Number(c.balance) || 0
+            }));
+          }
+          if (Array.isArray(data.transactions)) {
+            state.transactions = data.transactions.map((t, i) => ({
+              id: t.id || 'gs_' + i,
+              customerId: t.acct,
+              customerName: t.customerName,
+              acct: t.acct,
+              amount: Number(t.amount) || 0,
+              date: t.date,
+              time: t.time || '',
+              agent: t.agent || 'Agent',
+              notes: t.notes || {}
+            }));
+          }
+          saveState();
+          renderApp();
+          if (!silent) showToast('Synced with Google Sheets!');
+        } catch (e) {
+          if (!silent) showToast('Could not fetch from Sheets URL. Check deployment access.');
+        }
+      }
+
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        document.getElementById('toast-msg').textContent = msg;
+        toast.classList.remove('hidden');
+        clearTimeout(window._toastTimer);
+        window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 2800);
+      }
+
+      function getTodayPaidForCustomer(cust) {
+        const today = getTodayKey();
+        return state.transactions
+          .filter(t => (t.customerId === cust.id || t.acct === cust.acct) && t.date === today)
+          .reduce((sum, t) => sum + t.amount, 0);
+      }
+
+      function sumNotesForTransactions(txns) {
+        const tally = {};
+        DENOMS.forEach(d => { tally[d] = 0; });
+        let notedValue = 0;
+        txns.forEach(t => {
+          if (t.notes) {
+            DENOMS.forEach(d => {
+              const cnt = Number(t.notes[d]) || 0;
+              tally[d] += cnt;
+              notedValue += cnt * d;
+            });
+          }
+        });
+        return { tally, notedValue };
+      }
+
+      function formatNotesInline(notes) {
+        if (!notes) return '<span class="text-slate-400">—</span>';
+        const parts = DENOMS.filter(d => Number(notes[d]) > 0).map(d => `₹${d}×${notes[d]}`);
+        return parts.length ? parts.join(', ') : '<span class="text-slate-400">—</span>';
+      }
+
+      function loginAs(role, extra) {
+        if (role === 'agent') {
+          const ag = AGENTS[extra] || AGENTS.agent1;
+          currentUser = { role: 'agent', name: ag.name, agentKey: ag.id };
+        } else if (role === 'customer') {
+          const cust = state.customers.find(c => c.id === extra || c.acct.toLowerCase() === String(extra).toLowerCase());
+          if (!cust) return;
+          currentUser = { role: 'customer', name: cust.name, customerId: cust.id };
+        } else {
+          currentUser = { role: 'owner', name: 'Owner / Admin' };
+        }
+        document.getElementById('login-view').classList.add('hidden');
+        document.getElementById('app-view').classList.remove('hidden');
+        const label = currentUser.role === 'agent'
+          ? `${currentUser.name} (Agent)`
+          : currentUser.role === 'customer'
+            ? `${currentUser.name} (Customer)`
+            : currentUser.name;
+        document.getElementById('header-role-badge').textContent = label;
+
+        const isCustomer = currentUser.role === 'customer';
+        document.getElementById('open-sheets-sync-btn').classList.toggle('hidden', isCustomer);
+        document.getElementById('open-add-customer-btn').classList.toggle('hidden', isCustomer);
+
+        updateSyncBanner();
+        renderApp();
+        pullFromSheets(true);
+      }
+
+      function logout() {
+        currentUser = null;
+        document.getElementById('app-view').classList.add('hidden');
+        document.getElementById('sync-status-bar').classList.add('hidden');
+        document.getElementById('login-view').classList.remove('hidden');
+        document.getElementById('login-error').classList.add('hidden');
+        document.getElementById('login-form').reset();
+      }
+
+      function renderApp() {
+        if (!currentUser) return;
+        document.getElementById('agent-panel').classList.toggle('hidden', currentUser.role !== 'agent');
+        document.getElementById('owner-panel').classList.toggle('hidden', currentUser.role !== 'owner');
+        document.getElementById('customer-panel').classList.toggle('hidden', currentUser.role !== 'customer');
+
+        if (currentUser.role === 'agent') renderAgentDashboard();
+        else if (currentUser.role === 'customer') renderCustomerDashboard();
+        else renderOwnerDashboard();
+      }
+
+      function renderNoteTallyGrid(containerId, totalId, txns) {
+        const { tally, notedValue } = sumNotesForTransactions(txns);
+        document.getElementById(totalId).textContent = `Noted Cash: ${formatINR(notedValue)}`;
+        document.getElementById(containerId).innerHTML = DENOMS.map(d => `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl py-2 px-1">
+            <div class="text-[11px] font-semibold text-slate-500">₹${d}</div>
+            <div class="text-sm font-bold ${tally[d] > 0 ? 'text-teal-700' : 'text-slate-400'}">${tally[d]}</div>
+            <div class="text-[10px] text-slate-400">${formatINR(tally[d] * d)}</div>
+          </div>
+        `).join('');
+      }
+
+      function renderAgentDashboard() {
+        const today = getTodayKey();
+        const myTodayTxns = state.transactions.filter(t => t.date === today && t.agent === currentUser.name);
+        const myTodayTotal = myTodayTxns.reduce((s, t) => s + t.amount, 0);
+        const paidCount = state.customers.filter(c => getTodayPaidForCustomer(c) > 0).length;
+
+        document.getElementById('agent-today-total').textContent = formatINR(myTodayTotal);
+        document.getElementById('agent-today-date').textContent = `${today} · ${currentUser.name}`;
+        document.getElementById('agent-visited-count').textContent = `${paidCount} / ${state.customers.length}`;
+
+        renderNoteTallyGrid('agent-note-tally-grid', 'agent-note-tally-total', myTodayTxns);
+
+        const query = document.getElementById('agent-search').value.trim().toLowerCase();
+        const listEl = document.getElementById('agent-customer-list');
+
+        const filtered = state.customers.filter(c => {
+          const matchesQuery = !query || c.name.toLowerCase().includes(query) || c.acct.toLowerCase().includes(query) || c.phone.includes(query);
+          const paidToday = getTodayPaidForCustomer(c) > 0;
+          if (agentFilter === 'pending') return matchesQuery && !paidToday;
+          if (agentFilter === 'done') return matchesQuery && paidToday;
+          return matchesQuery;
+        });
+
+        if (filtered.length === 0) {
+          listEl.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-sm text-slate-500 border border-slate-200">No customers match this filter.</div>`;
+          return;
+        }
+
+        listEl.innerHTML = filtered.map(c => {
+          const paidToday = getTodayPaidForCustomer(c);
+          const statusBadge = paidToday > 0
+            ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Collected ${formatINR(paidToday)}</span>`
+            : `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">Daily: ${formatINR(c.dailyAmount || 100)}</span>`;
+
+          return `
+            <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-xs font-semibold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md">${c.acct}</span>
+                  ${statusBadge}
+                </div>
+                <p class="font-semibold text-slate-900 mt-1 truncate">${c.name}</p>
+                <p class="text-xs text-slate-500">Total Balance: <span class="font-semibold text-slate-700">${formatINR(c.balance)}</span> · ${c.phone}</p>
+              </div>
+              <button type="button" data-collect-id="${c.id}"
+                class="collect-open-btn tap-target shrink-0 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition cursor-pointer">
+                + Collect
+              </button>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function renderCustomerDashboard() {
+        const cust = state.customers.find(c => c.id === currentUser.customerId);
+        if (!cust) return;
+        const m = getMaturityInfo(cust.openDate);
+
+        document.getElementById('cust-passbook-acct').textContent = `${cust.acct} · ${cust.phone}`;
+        document.getElementById('cust-passbook-name').textContent = cust.name;
+        document.getElementById('cust-passbook-meta').textContent = `Daily Plan: ${formatINR(cust.dailyAmount || 100)}/day · Opened: ${cust.openDate || '—'}`;
+        document.getElementById('cust-passbook-balance').textContent = formatINR(cust.balance);
+        document.getElementById('cust-passbook-6m').textContent = m.sixM;
+        document.getElementById('cust-passbook-1y').textContent = m.oneY;
+
+        const txns = state.transactions.filter(t => t.customerId === cust.id || t.acct === cust.acct);
+        document.getElementById('cust-passbook-count').textContent = `${txns.length} deposits`;
+
+        const listEl = document.getElementById('cust-passbook-history');
+        if (txns.length === 0) {
+          listEl.innerHTML = `<p class="p-6 text-center text-sm text-slate-400">No deposits recorded yet.</p>`;
+        } else {
+          listEl.innerHTML = txns.map(t => `
+            <div class="px-4 py-3 flex items-center justify-between">
+              <div>
+                <p class="text-sm font-medium text-slate-800">${t.date} ${t.time ? '· ' + t.time : ''}</p>
+                <p class="text-xs text-slate-400">Collected by ${t.agent}</p>
+              </div>
+              <span class="text-sm font-bold text-emerald-700">+${formatINR(t.amount)}</span>
+            </div>
+          `).join('');
+        }
+      }
+
+      function renderOwnerDashboard() {
+        const today = getTodayKey();
+        const totalPool = state.customers.reduce((sum, c) => sum + c.balance, 0);
+        const todayTxns = state.transactions.filter(t => t.date === today);
+        const todayTotal = todayTxns.reduce((sum, t) => sum + t.amount, 0);
+        const paidCount = state.customers.filter(c => getTodayPaidForCustomer(c) > 0).length;
+        const alertCount = state.customers.filter(c => getMaturityInfo(c.openDate).isAlert).length;
+
+        document.getElementById('owner-total-pool').textContent = formatINR(totalPool);
+        document.getElementById('owner-today-total').textContent = formatINR(todayTotal);
+        document.getElementById('owner-today-date').textContent = today;
+        document.getElementById('owner-paid-count').textContent = `${paidCount} / ${state.customers.length}`;
+        document.getElementById('owner-maturity-count').textContent = alertCount;
+
+        // 3-Agent Breakdown
+        document.getElementById('owner-agent-breakdown').innerHTML = Object.values(AGENTS).map(ag => {
+          const agTotal = todayTxns.filter(t => t.agent === ag.name).reduce((s, t) => s + t.amount, 0);
+          const agCount = todayTxns.filter(t => t.agent === ag.name).length;
+          return `
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+              <p class="text-[11px] font-semibold text-slate-600 truncate">${ag.name}</p>
+              <p class="text-sm font-bold text-teal-700 mt-0.5">${formatINR(agTotal)}</p>
+              <p class="text-[10px] text-slate-400">${agCount} entries</p>
+            </div>
+          `;
+        }).join('');
+
+        // Combined Note Tally
+        renderNoteTallyGrid('owner-note-tally-grid', 'owner-note-tally-total', todayTxns);
+
+        const query = document.getElementById('owner-search').value.trim().toLowerCase();
+        const agentFilterVal = document.getElementById('owner-agent-filter').value;
+        const filteredCusts = state.customers.filter(c =>
+          !query || c.name.toLowerCase().includes(query) || c.acct.toLowerCase().includes(query) || c.phone.includes(query)
+        );
+
+        // Ledger Table
+        document.getElementById('owner-ledger-tbody').innerHTML = filteredCusts.map(c => {
+          const paidToday = getTodayPaidForCustomer(c);
+          const todayCell = paidToday > 0
+            ? `<span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">+${formatINR(paidToday)}</span>`
+            : `<span class="text-xs text-slate-400">—</span>`;
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-3 px-4 font-semibold text-teal-700 text-xs">${c.acct}</td>
+              <td class="py-3 px-4">
+                <div class="font-medium text-slate-900">${c.name}</div>
+                <div class="text-xs text-slate-400">${c.phone}</div>
+              </td>
+              <td class="py-3 px-4 text-xs font-medium text-slate-700">${formatINR(c.dailyAmount || 100)}/day</td>
+              <td class="py-3 px-4">${todayCell}</td>
+              <td class="py-3 px-4 text-right font-bold text-slate-900">${formatINR(c.balance)}</td>
+              <td class="py-3 px-4 text-right">
+                <button type="button" data-history-id="${c.id}" class="history-open-btn text-xs font-semibold text-teal-700 hover:underline cursor-pointer">
+                  View
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        // Maturity Tracker Table
+        document.getElementById('owner-maturity-tbody').innerHTML = filteredCusts.map(c => {
+          const m = getMaturityInfo(c.openDate);
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-3 px-4 font-semibold text-teal-700 text-xs">${c.acct}</td>
+              <td class="py-3 px-4 font-medium text-slate-900">${c.name}</td>
+              <td class="py-3 px-4 text-xs text-slate-600">${c.openDate || '—'}</td>
+              <td class="py-3 px-4 text-xs text-slate-700">${m.sixM}</td>
+              <td class="py-3 px-4 text-xs text-slate-700">${m.oneY}</td>
+              <td class="py-3 px-4">${m.badge}</td>
+            </tr>
+          `;
+        }).join('');
+
+        // Unified Logs Table
+        const logsTbody = document.getElementById('owner-logs-tbody');
+        const filteredLogs = state.transactions.filter(t => {
+          const matchesQ = !query || t.customerName.toLowerCase().includes(query) || t.acct.toLowerCase().includes(query);
+          const matchesAg = agentFilterVal === 'all' || t.agent === agentFilterVal;
+          return matchesQ && matchesAg;
+        });
+        if (filteredLogs.length === 0) {
+          logsTbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-400 text-sm">No transactions recorded yet.</td></tr>`;
+        } else {
+          logsTbody.innerHTML = filteredLogs.map(t => `
+            <tr class="hover:bg-slate-50">
+              <td class="py-3 px-4 text-xs text-slate-600">${t.date} ${t.time ? '· ' + t.time : ''}</td>
+              <td class="py-3 px-4">
+                <span class="font-medium text-slate-900">${t.customerName}</span>
+                <span class="text-xs text-slate-400 ml-1">(${t.acct})</span>
+              </td>
+              <td class="py-3 px-4 text-xs text-slate-600">${t.agent}</td>
+              <td class="py-3 px-4 text-xs text-slate-600">${formatNotesInline(t.notes)}</td>
+              <td class="py-3 px-4 text-right font-bold text-emerald-700">+${formatINR(t.amount)}</td>
+            </tr>
+          `).join('');
+        }
+      }
+
+      // Login / Logout
+      document.getElementById('login-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        const id = document.getElementById('login-id').value.trim().toLowerCase();
+        const pin = document.getElementById('login-pin').value.trim();
+        const err = document.getElementById('login-error');
+
+        if (AGENTS[id] && customPins[id] === pin) {
+          err.classList.add('hidden');
+          loginAs('agent', id);
+          return;
+        }
+        if (id === 'owner' && customPins.owner === pin) {
+          err.classList.add('hidden');
+          loginAs('owner');
+          return;
+        }
+        const matchedCust = state.customers.find(c =>
+          c.acct.toLowerCase() === id || c.phone === id
+        );
+        if (matchedCust && (pin === '1111' || pin === matchedCust.phone.slice(-4))) {
+          err.classList.add('hidden');
+          loginAs('customer', matchedCust.id);
+          return;
+        }
+        err.textContent = 'Invalid User ID or PIN. Please try again.';
+        err.classList.remove('hidden');
+      });
+
+
+      document.getElementById('logout-btn').addEventListener('click', logout);
+
+      // Agent Search & Filter
+      document.getElementById('agent-search').addEventListener('input', renderAgentDashboard);
+      document.querySelectorAll('.agent-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          agentFilter = btn.dataset.filter;
+          document.querySelectorAll('.agent-filter-btn').forEach(b => {
+            b.classList.remove('bg-white', 'text-slate-900', 'shadow-sm');
+            b.classList.add('text-slate-600');
+          });
+          btn.classList.add('bg-white', 'text-slate-900', 'shadow-sm');
+          btn.classList.remove('text-slate-600');
+          renderAgentDashboard();
+        });
+      });
+
+      // Note Counter Helpers inside Collect Modal
+      function renderCollectNotesGrid() {
+        document.getElementById('collect-notes-grid').innerHTML = DENOMS.map(d => `
+          <div class="bg-white border border-slate-200 rounded-lg p-1.5 text-center">
+            <div class="text-[11px] font-bold text-slate-700">₹${d}</div>
+            <input type="number" min="0" value="${currentNotes[d] || 0}" data-denom="${d}"
+              class="denom-input w-full mt-1 text-center text-xs font-semibold border border-slate-200 rounded py-1 focus:outline-none focus:ring-1 focus:ring-teal-500" />
+          </div>
+        `).join('');
+      }
+
+      document.getElementById('collect-notes-grid').addEventListener('input', function (e) {
+        const inp = e.target.closest('.denom-input');
+        if (!inp) return;
+        const d = Number(inp.dataset.denom);
+        currentNotes[d] = Math.max(0, Number(inp.value) || 0);
+        const totalFromNotes = DENOMS.reduce((s, den) => s + (currentNotes[den] || 0) * den, 0);
+        if (totalFromNotes > 0) {
+          document.getElementById('collect-amount-input').value = totalFromNotes;
+        }
+      });
+
+      document.getElementById('clear-notes-btn').addEventListener('click', () => {
+        currentNotes = {};
+        renderCollectNotesGrid();
+      });
+
+      // Open Collect Modal
+      document.getElementById('agent-customer-list').addEventListener('click', function (e) {
+        const btn = e.target.closest('.collect-open-btn');
+        if (!btn) return;
+        const cust = state.customers.find(c => c.id === btn.dataset.collectId);
+        if (!cust) return;
+        activeCollectCustomerId = cust.id;
+        currentNotes = {};
+        renderCollectNotesGrid();
+        document.getElementById('collect-acct').textContent = `${cust.acct} · Daily Plan: ${formatINR(cust.dailyAmount || 100)}`;
+        document.getElementById('collect-name').textContent = cust.name;
+        document.getElementById('collect-balance').textContent = `Current Balance: ${formatINR(cust.balance)}`;
+        document.getElementById('collect-amount-input').value = cust.dailyAmount || '';
+        document.getElementById('collect-modal').classList.remove('hidden');
+      });
+
+      document.querySelectorAll('.quick-amt-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('collect-amount-input').value = btn.dataset.amt;
+        });
+      });
+
+      document.getElementById('close-collect-modal').addEventListener('click', () => {
+        document.getElementById('collect-modal').classList.add('hidden');
+      });
+
+      document.getElementById('collect-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        const amt = Number(document.getElementById('collect-amount-input').value);
+        if (!amt || amt <= 0 || !activeCollectCustomerId) return;
+
+        const cust = state.customers.find(c => c.id === activeCollectCustomerId);
+        if (!cust) return;
+
+        cust.balance += amt;
+        const today = getTodayKey();
+        const timeStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+        const cleanNotes = {};
+        DENOMS.forEach(d => {
+          if (currentNotes[d] > 0) cleanNotes[d] = currentNotes[d];
+        });
+
+        const txn = {
+          id: 't_' + Date.now(),
+          customerId: cust.id,
+          customerName: cust.name,
+          acct: cust.acct,
+          amount: amt,
+          date: today,
+          time: timeStr,
+          agent: currentUser.name,
+          notes: cleanNotes
+        };
+        state.transactions.unshift(txn);
+
+        saveState();
+        document.getElementById('collect-modal').classList.add('hidden');
+        renderAgentDashboard();
+        openReceiptModal(cust, txn);
+
+        pushToSheets({ type: 'transaction', ...txn });
+      });
+
+      // WhatsApp Receipt
+      function openReceiptModal(cust, txn) {
+        lastReceiptText =
+          `*Pigmy Daily Deposit Receipt*\n` +
+          `Name: ${cust.name} (${cust.acct})\n` +
+          `Paid Today: ${formatINR(txn.amount)}\n` +
+          `Date: ${txn.date} ${txn.time || ''}\n` +
+          `Total Balance: ${formatINR(cust.balance)}\n` +
+          `Collected By: ${txn.agent}`;
+
+        document.getElementById('receipt-preview').textContent = lastReceiptText;
+        const cleanPhone = String(cust.phone || '').replace(/\D/g, '');
+        const waNum = cleanPhone.length === 10 ? '91' + cleanPhone : cleanPhone;
+        const waUrl = waNum
+          ? `https://wa.me/${waNum}?text=${encodeURIComponent(lastReceiptText)}`
+          : `https://wa.me/?text=${encodeURIComponent(lastReceiptText)}`;
+        document.getElementById('whatsapp-send-link').href = waUrl;
+        document.getElementById('receipt-modal').classList.remove('hidden');
+      }
+
+      document.getElementById('close-receipt-modal').addEventListener('click', () => {
+        document.getElementById('receipt-modal').classList.add('hidden');
+      });
+
+      document.getElementById('copy-receipt-btn').addEventListener('click', () => {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(lastReceiptText).then(() => showToast('Receipt copied!')).catch(() => fallbackCopy(lastReceiptText));
+        } else {
+          fallbackCopy(lastReceiptText);
+        }
+      });
+
+      // Owner Tabs & Filters
+      function setOwnerTab(tabName) {
+        const tabs = {
+          ledger: { btn: 'tab-ledger-btn', sec: 'owner-ledger-section' },
+          maturity: { btn: 'tab-maturity-btn', sec: 'owner-maturity-section' },
+          logs: { btn: 'tab-logs-btn', sec: 'owner-logs-section' }
+        };
+        Object.keys(tabs).forEach(k => {
+          const isTarget = k === tabName;
+          const btnEl = document.getElementById(tabs[k].btn);
+          const secEl = document.getElementById(tabs[k].sec);
+          secEl.classList.toggle('hidden', !isTarget);
+          btnEl.classList.toggle('border-teal-600', isTarget);
+          btnEl.classList.toggle('text-teal-700', isTarget);
+          btnEl.classList.toggle('border-transparent', !isTarget);
+          btnEl.classList.toggle('text-slate-500', !isTarget);
+        });
+      }
+
+      document.getElementById('tab-ledger-btn').addEventListener('click', () => setOwnerTab('ledger'));
+      document.getElementById('tab-maturity-btn').addEventListener('click', () => setOwnerTab('maturity'));
+      document.getElementById('tab-logs-btn').addEventListener('click', () => setOwnerTab('logs'));
+      document.getElementById('owner-search').addEventListener('input', renderOwnerDashboard);
+      document.getElementById('owner-agent-filter').addEventListener('change', renderOwnerDashboard);
+
+      // History Modal
+      document.getElementById('owner-ledger-tbody').addEventListener('click', function (e) {
+        const btn = e.target.closest('.history-open-btn');
+        if (!btn) return;
+        const cust = state.customers.find(c => c.id === btn.dataset.historyId);
+        if (!cust) return;
+
+        document.getElementById('history-acct').textContent = `${cust.acct} · Opened: ${cust.openDate || '—'}`;
+        document.getElementById('history-name').textContent = cust.name;
+        document.getElementById('history-total').textContent = `Total Balance: ${formatINR(cust.balance)}`;
+
+        const txns = state.transactions.filter(t => t.customerId === cust.id || t.acct === cust.acct);
+        const listEl = document.getElementById('history-list');
+        if (txns.length === 0) {
+          listEl.innerHTML = `<p class="py-6 text-center text-slate-400">No deposits recorded yet.</p>`;
+        } else {
+          listEl.innerHTML = txns.map(t => `
+            <div class="py-2.5 flex items-center justify-between">
+              <div>
+                <p class="font-medium text-slate-800">${t.date} ${t.time ? '· ' + t.time : ''}</p>
+                <p class="text-xs text-slate-400">By ${t.agent} · ${formatNotesInline(t.notes)}</p>
+              </div>
+              <span class="font-bold text-emerald-700">+${formatINR(t.amount)}</span>
+            </div>
+          `).join('');
+        }
+        document.getElementById('history-modal').classList.remove('hidden');
+      });
+
+      document.getElementById('close-history-modal').addEventListener('click', () => {
+        document.getElementById('history-modal').classList.add('hidden');
+      });
+
+      // Add Single Customer
+      document.getElementById('open-add-customer-btn').addEventListener('click', () => {
+        document.getElementById('new-cust-acct').value = `PGM-${101 + state.customers.length}`;
+        document.getElementById('new-cust-open-date').value = getTodayKey();
+        document.getElementById('add-customer-modal').classList.remove('hidden');
+      });
+      document.getElementById('close-add-customer-modal').addEventListener('click', () => {
+        document.getElementById('add-customer-modal').classList.add('hidden');
+      });
+      document.getElementById('add-customer-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        const acct = document.getElementById('new-cust-acct').value.trim();
+        const name = document.getElementById('new-cust-name').value.trim();
+        const phone = document.getElementById('new-cust-phone').value.trim();
+        const dailyAmount = Number(document.getElementById('new-cust-daily').value) || 100;
+        const openDate = document.getElementById('new-cust-open-date').value || getTodayKey();
+        const opening = Number(document.getElementById('new-cust-opening').value) || 0;
+        if (!acct || !name || !phone) return;
+
+        const cust = {
+          id: 'c_' + Date.now(),
+          acct,
+          name,
+          phone,
+          dailyAmount,
+          openDate,
+          balance: opening
+        };
+        state.customers.unshift(cust);
+        saveState();
+        document.getElementById('add-customer-form').reset();
+        document.getElementById('add-customer-modal').classList.add('hidden');
+        showToast(`Added ${name} (${acct})`);
+        renderApp();
+
+        pushToSheets({ type: 'customer', ...cust });
+      });
+
+      // Bulk Import 50+ Customers
+      document.getElementById('open-bulk-import-btn').addEventListener('click', () => {
+        document.getElementById('bulk-import-modal').classList.remove('hidden');
+      });
+      document.getElementById('close-bulk-import-modal').addEventListener('click', () => {
+        document.getElementById('bulk-import-modal').classList.add('hidden');
+      });
+
+      function importCSVText(text) {
+        const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        let added = 0;
+        lines.forEach(line => {
+          const parts = line.split(',').map(p => p.trim());
+          if (parts.length < 3) return;
+          if (parts[0].toLowerCase().includes('account')) return;
+          const [acct, name, phone, daily, openDate, bal] = parts;
+          if (!acct || !name) return;
+          state.customers.push({
+            id: 'c_' + Date.now() + '_' + added,
+            acct,
+            name,
+            phone: phone || '',
+            dailyAmount: Number(daily) || 100,
+            openDate: openDate || getTodayKey(),
+            balance: Number(bal) || 0
+          });
+          added++;
+        });
+        if (added > 0) {
+          saveState();
+          renderApp();
+          document.getElementById('bulk-import-modal').classList.add('hidden');
+          document.getElementById('bulk-csv-input').value = '';
+          showToast(`Imported ${added} customers!`);
+        } else {
+          showToast('No valid rows found. Check format.');
+        }
+      }
+
+      document.getElementById('bulk-import-submit-btn').addEventListener('click', () => {
+        importCSVText(document.getElementById('bulk-csv-input').value);
+      });
+
+      document.getElementById('bulk-csv-file').addEventListener('change', function (e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          document.getElementById('bulk-csv-input').value = ev.target.result;
+        };
+        reader.readAsText(file);
+      });
+
+      // 1-Click Full Report CSV Download (Customers + Transactions + Today's Note Tally)
+      document.getElementById('export-csv-btn').addEventListener('click', () => {
+        const today = getTodayKey();
+        const todayTxns = state.transactions.filter(t => t.date === today);
+        const { tally } = sumNotesForTransactions(todayTxns);
+
+        let csv = '--- CUSTOMER BALANCES ---\n';
+        csv += 'AccountNo,Name,Mobile,DailyAmount,OpenDate,TotalBalance\n';
+        csv += state.customers.map(c =>
+          `"${c.acct}","${c.name}","${c.phone}",${c.dailyAmount || 100},"${c.openDate || ''}",${c.balance}`
+        ).join('\n');
+
+        csv += '\n\n--- TODAY CASH NOTE TALLY (' + today + ') ---\n';
+        csv += 'Denomination,Count,Subtotal\n';
+        csv += DENOMS.map(d => `Rs ${d},${tally[d]},${tally[d] * d}`).join('\n');
+
+        csv += '\n\n--- DAILY TRANSACTIONS ---\n';
+        csv += 'Date,Time,AccountNo,CustomerName,Agent,Amount,Notes\n';
+        csv += state.transactions.map(t => {
+          const noteStr = DENOMS.filter(d => Number((t.notes || {})[d]) > 0).map(d => `Rs${d}x${t.notes[d]}`).join(' ');
+          return `"${t.date}","${t.time || ''}","${t.acct}","${t.customerName}","${t.agent}",${t.amount},"${noteStr}"`;
+        }).join('\n');
+
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `pigmy_full_report_${today}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Full report downloaded!');
+      });
+
+      // Google Sheets Sync Modal
+      document.getElementById('open-sheets-sync-btn').addEventListener('click', () => {
+        document.getElementById('sheets-url-input').value = sheetsUrl;
+        document.getElementById('sheets-sync-modal').classList.remove('hidden');
+      });
+      document.getElementById('close-sheets-sync-modal').addEventListener('click', () => {
+        document.getElementById('sheets-sync-modal').classList.add('hidden');
+      });
+      document.getElementById('save-sheets-url-btn').addEventListener('click', () => {
+        const url = document.getElementById('sheets-url-input').value.trim();
+        saveSheetsUrl(url);
+        document.getElementById('sheets-sync-modal').classList.add('hidden');
+        showToast(url ? 'Google Sheets URL saved!' : 'Google Sheets URL cleared');
+      });
+      document.getElementById('pull-from-sheets-btn').addEventListener('click', () => pullFromSheets(false));
+      document.getElementById('quick-sync-now-btn').addEventListener('click', () => pullFromSheets(false));
+
+      document.getElementById('copy-apps-script-btn').addEventListener('click', () => {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(APPS_SCRIPT_TEMPLATE).then(() => {
+            showToast('Apps Script copied!');
+          }).catch(() => fallbackCopy(APPS_SCRIPT_TEMPLATE));
+        } else {
+          fallbackCopy(APPS_SCRIPT_TEMPLATE);
+        }
+      });
+
+      // Host & Install Guide Modal
+      document.getElementById('open-host-guide-btn').addEventListener('click', () => {
+        document.getElementById('host-guide-modal').classList.remove('hidden');
+      });
+      document.getElementById('close-host-guide-modal').addEventListener('click', () => {
+        document.getElementById('host-guide-modal').classList.add('hidden');
+      });
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('Copied!');
+      }
+
+      // Change PINs Modal
+      document.getElementById('open-pin-settings-btn').addEventListener('click', () => {
+        document.getElementById('pin-owner').value = customPins.owner;
+        document.getElementById('pin-agent1').value = customPins.agent1;
+        document.getElementById('pin-agent2').value = customPins.agent2;
+        document.getElementById('pin-agent3').value = customPins.agent3;
+        document.getElementById('pin-settings-modal').classList.remove('hidden');
+      });
+      document.getElementById('close-pin-settings-modal').addEventListener('click', () => {
+        document.getElementById('pin-settings-modal').classList.add('hidden');
+      });
+      document.getElementById('pin-settings-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        customPins = {
+          owner: document.getElementById('pin-owner').value.trim(),
+          agent1: document.getElementById('pin-agent1').value.trim(),
+          agent2: document.getElementById('pin-agent2').value.trim(),
+          agent3: document.getElementById('pin-agent3').value.trim()
+        };
+        try { localStorage.setItem(PINS_KEY, JSON.stringify(customPins)); } catch (err) {}
+        document.getElementById('pin-settings-modal').classList.add('hidden');
+        showToast('Login PINs updated!');
+      });
+
+      // Reset Demo Modal
+      document.getElementById('open-reset-modal-btn').addEventListener('click', () => {
+        document.getElementById('reset-modal').classList.remove('hidden');
+      });
+      document.getElementById('cancel-reset-btn').addEventListener('click', () => {
+        document.getElementById('reset-modal').classList.add('hidden');
+      });
+      document.getElementById('confirm-reset-btn').addEventListener('click', () => {
+        state = getInitialData();
+        saveState();
+        document.getElementById('reset-modal').classList.add('hidden');
+        showToast('Demo data reset');
+        renderApp();
+      });
+    })();
+  </script>
+</body>
+</html>
